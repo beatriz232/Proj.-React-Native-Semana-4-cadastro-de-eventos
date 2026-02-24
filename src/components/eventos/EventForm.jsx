@@ -1,81 +1,166 @@
-import React, { useRef } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useRef, memo, useCallback } from 'react';
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { COLORS } from '../../constants/theme';
 
-const camposFormulario = [
+const CAMPOS = [
   { key: 'nome', placeholder: 'Nome do evento' },
-  { key: 'data', placeholder: 'Data (dd/mm/aaaa)' },
-  { key: 'responsavel', placeholder: 'Responsavel' },
-  { key: 'descricao', placeholder: 'Descricao' },
+  { key: 'data', placeholder: 'Data (dd/mm/aaaa)', keyboard: 'number-pad' },
+  { key: 'responsavel', placeholder: 'Responsável' },
+  { key: 'descricao', placeholder: 'Descrição', multiline: true },
 ];
 
-export default function EventForm({ form, editando, maxDescricao, onChange, onSubmit }) {
+function EventForm({
+  form,
+  editando,
+  maxDescricao = 200,
+  onChange,
+  onSubmit,
+}) {
   const inputRefs = useRef([]);
 
-  function focarProximo(indexAtual) {
-    const proximoInput = inputRefs.current[indexAtual + 1];
-    if (proximoInput) proximoInput.focus();
-  }
+  const focarProximo = useCallback((index) => {
+    const next = inputRefs.current[index + 1];
+    if (next) next.focus();
+  }, []);
+
+  const handleChangeText = useCallback(
+    (campoKey, index, value) => {
+      onChange(campoKey, value);
+
+      if (campoKey === 'data' && value.length === 10) {
+        focarProximo(index);
+      }
+    },
+    [onChange, focarProximo]
+  );
+
+  const titulo = editando ? 'Editar Evento' : 'Cadastro de Eventos';
+  const textoBotao = editando ? 'Atualizar Evento' : 'Salvar Evento';
 
   return (
-    <View style={styles.form}>
-      <Text style={styles.title}>{editando ? 'Editar Evento' : 'Cadastro de Eventos'}</Text>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={styles.container}
+    >
+      <Text style={styles.title}>{titulo}</Text>
 
-      {camposFormulario.map((campo, index) => (
-        <TextInput
-          key={campo.key}
-          ref={ref => {
-            inputRefs.current[index] = ref;
-          }}
-          placeholder={campo.placeholder}
-          value={form[campo.key]}
-          onChangeText={v => {
-            onChange(campo.key, v);
-            if (campo.key === 'data' && v.length === 10) {
-              focarProximo(index);
-            }
-          }}
-          style={[styles.input, campo.key === 'descricao' && styles.inputDescricao]}
-          multiline={campo.key === 'descricao'}
-          keyboardType={campo.key === 'data' ? 'number-pad' : 'default'}
-          returnKeyType={campo.key === 'descricao' ? 'done' : 'next'}
-          blurOnSubmit
-          onSubmitEditing={() => {
-            if (campo.key === 'descricao') {
-              onSubmit();
-              return;
-            }
-            focarProximo(index);
-          }}
-          maxLength={campo.key === 'data' ? 10 : campo.key === 'descricao' ? maxDescricao : undefined}
-        />
-      ))}
+      {CAMPOS.map((campo, index) => {
+        const isDescricao = campo.key === 'descricao';
 
-      <TouchableOpacity style={styles.botao} onPress={onSubmit}>
-        <Text style={styles.botaoTexto}>{editando ? 'Atualizar Evento' : 'Salvar Evento'}</Text>
+        return (
+          <View key={campo.key}>
+            <TextInput
+              ref={(ref) => (inputRefs.current[index] = ref)}
+              placeholder={campo.placeholder}
+              placeholderTextColor={COLORS.placeholder}
+              value={form[campo.key] || ''}
+              onChangeText={(value) =>
+                handleChangeText(campo.key, index, value)
+              }
+              style={[
+                styles.input,
+                isDescricao && styles.textArea,
+              ]}
+              multiline={isDescricao}
+              keyboardType={campo.keyboard || 'default'}
+              returnKeyType={isDescricao ? 'done' : 'next'}
+              onSubmitEditing={() => {
+                if (isDescricao) {
+                  onSubmit();
+                } else {
+                  focarProximo(index);
+                }
+              }}
+              maxLength={
+                campo.key === 'data'
+                  ? 10
+                  : isDescricao
+                  ? maxDescricao
+                  : undefined
+              }
+              accessibilityLabel={campo.placeholder}
+            />
+
+            {isDescricao && (
+              <Text style={styles.counter}>
+                {(form.descricao || '').length}/{maxDescricao}
+              </Text>
+            )}
+          </View>
+        );
+      })}
+
+      <TouchableOpacity
+        style={styles.button}
+        onPress={onSubmit}
+        activeOpacity={0.85}
+      >
+        <Text style={styles.buttonText}>{textoBotao}</Text>
       </TouchableOpacity>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
+export default memo(EventForm);
+
 const styles = StyleSheet.create({
-  form: { padding: 16 },
-  title: { fontSize: 22, fontWeight: 'bold', marginBottom: 12 },
-  input: {
-    backgroundColor: '#fff',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 10,
+  container: {
+    padding: 16,
   },
-  inputDescricao: {
-    minHeight: 90,
+
+  title: {
+    fontSize: 22,
+    fontWeight: '700',
+    marginBottom: 16,
+    color: COLORS.text,
+  },
+
+  input: {
+    backgroundColor: COLORS.background,
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    fontSize: 14,
+  },
+
+  textArea: {
+    minHeight: 100,
     textAlignVertical: 'top',
   },
-  botao: {
-    backgroundColor: '#4A90E2',
-    padding: 14,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 10,
+
+  counter: {
+    fontSize: 12,
+    color: COLORS.placeholder,
+    textAlign: 'right',
+    marginBottom: 12,
   },
-  botaoTexto: { color: '#fff', fontWeight: 'bold' },
+
+  button: {
+    backgroundColor: COLORS.primary,
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 12,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+  },
+
+  buttonText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+    fontSize: 15,
+  },
 });
